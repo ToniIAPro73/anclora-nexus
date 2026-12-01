@@ -116,6 +116,7 @@ local or alternate database unless Toni explicitly requests it.
 MIGRATION_SYSTEM=Neon PostgreSQL
 MIGRATION_STRATEGY=Reviewed SQL applied to the explicitly selected provider; never infer target from local defaults
 MIGRATION_DIRECTORY=./neon/migrations
+MIGRATION_GATE_ADOPTED=false
 MIGRATION_RUNNER=Manual reviewed SQL from neon/migrations/README.md; no automatic production runner
 
 Apply migrations only to the explicitly selected database/branch. Production migrations require the governed production change process; isolated Neon security-review work must stay on its designated temporary branch.
