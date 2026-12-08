@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 import { useI18n } from '@/lib/i18n'
 
 const labels = {
@@ -11,7 +12,9 @@ const labels = {
 }
 
 export function LegalFooter() {
+  const pathname = usePathname()
   const { language } = useI18n()
+  if (pathname === '/login' || pathname === '/auth/login') return null
   const copy = labels[language] ?? labels.es
   const year = new Date().getFullYear()
   return (
