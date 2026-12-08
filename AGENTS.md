@@ -307,7 +307,7 @@ Todo desarrollo en este repo sigue la metodología SDD vigente del ecosistema An
 
 - Rama de trabajo normal: **`development`**; trabajar directamente en la rama existente.
 - No crear ramas `feat/*`, `fix/*`, `chore/*`, worktrees ni PR para el trabajo normal, salvo instrucción explícita actual de Toni.
-- Entrega continua (D-2026-0066): el trabajo terminado y validado se publica, promociona (`development → staging → production → main`), despliega y sincroniza sin pedir confirmación, salvo restricción expresa del propietario.
+- Entrega continua (D-2026-0066): el trabajo terminado y validado se publica, promociona (`development → staging → production → main`) y despliega sin pedir confirmación, salvo restricción expresa del propietario.
 - Nunca commitear directamente en `main`, `staging` ni `production`.
 
 ### Principios de desarrollo (Specboot)

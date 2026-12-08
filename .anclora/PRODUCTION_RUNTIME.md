@@ -1,6 +1,6 @@
 # Canonical user review and release protocol — workspace policy v2.2
 
-Finished and validated work has standing authorization (D-2026-0066): commit, push `development`, wait for CI, promote through `.github/workflows/promote.yml` (`development` -> `staging` -> `production` -> `main`, fast-forward only), verify the effective deployment and `aos sync`. The owner's express restrictions and this repository's own steps in this manifest prevail.
+Finished and validated work has standing authorization (D-2026-0066): commit, push `development`, wait for CI, promote through `.github/workflows/promote.yml` (`development` -> `staging` -> `production` -> `main`, fast-forward only) and verify the effective deployment. The owner's express restrictions and this repository's own steps in this manifest prevail.
 
 # Anclora Nexus — Production Runtime Manifest
 
