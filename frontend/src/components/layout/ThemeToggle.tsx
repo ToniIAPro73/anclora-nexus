@@ -21,7 +21,7 @@ function applyTheme(mode: ThemeMode) {
   document.documentElement.dataset.resolvedTheme = resolved
 }
 
-export function ThemeToggle() {
+export function ThemeToggle({ compactCycle = false }: { compactCycle?: boolean }) {
   const [theme, setTheme] = useState<ThemeMode>(() => {
     if (typeof window === 'undefined') return 'dark'
     const stored = window.localStorage.getItem('anclora-nexus-theme')
@@ -44,6 +44,24 @@ export function ThemeToggle() {
     setTheme(nextTheme)
     window.localStorage.setItem('anclora-nexus-theme', nextTheme)
     applyTheme(nextTheme)
+  }
+
+  if (compactCycle) {
+    const index = modes.findIndex((mode) => mode.code === theme)
+    const current = modes[index] ?? modes[0]!
+    const next = modes[(index + 1) % modes.length] ?? modes[0]!
+    const Icon = current.icon
+    return (
+      <button
+        type="button"
+        onClick={() => selectTheme(next.code)}
+        className="flex h-10 w-10 items-center justify-center rounded-full border border-soft-subtle/70 bg-navy-surface/70 text-soft-white transition hover:border-gold/50"
+        aria-label={`Theme: ${current.label} → ${next.label}`}
+        title={`Theme: ${current.label} → ${next.label}`}
+      >
+        <Icon className="h-4 w-4" aria-hidden="true" />
+      </button>
+    )
   }
 
   return (

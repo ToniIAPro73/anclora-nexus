@@ -10,7 +10,7 @@ interface LanguageSelectorProps {
   menuAlign?: 'left' | 'center' | 'right'
 }
 
-export function LanguageSelector({ menuPlacement = 'bottom', menuAlign = 'right' }: LanguageSelectorProps) {
+export function LanguageSelector({ menuPlacement = 'bottom', menuAlign = 'right', compactCycle = false }: LanguageSelectorProps & { compactCycle?: boolean }) {
   const { language, setLanguage } = useI18n()
   const [isOpen, setIsOpen] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
@@ -35,6 +35,24 @@ export function LanguageSelector({ menuPlacement = 'bottom', menuAlign = 'right'
       document.removeEventListener('keydown', handleEscape)
     }
   }, [])
+
+  if (compactCycle) {
+    const activeLocales = INTERNAL_LOCALES.filter((locale) => ANCLORA_INTERNAL_LOCALE_META[locale].status === 'active')
+    const index = activeLocales.indexOf(language as AncloraInternalLocale)
+    const next = activeLocales[(index + 1) % activeLocales.length] ?? language
+    const nextLang = ANCLORA_INTERNAL_LOCALE_META[next]
+    return (
+      <button
+        type="button"
+        onClick={() => setLanguage(next as Language)}
+        className="flex h-10 w-10 items-center justify-center rounded-full border border-soft-subtle/70 bg-navy-surface/70 text-soft-white transition hover:border-gold/50"
+        aria-label={`${language === 'en' ? 'Language' : language === 'de' ? 'Sprache' : 'Idioma'}: ${currentLang.nativeName} → ${nextLang.nativeName}`}
+        title={`${language === 'en' ? 'Language' : language === 'de' ? 'Sprache' : 'Idioma'}: ${currentLang.nativeName} → ${nextLang.nativeName}`}
+      >
+        <Globe className="h-4 w-4" aria-hidden="true" />
+      </button>
+    )
+  }
 
   return (
     <div className="relative" ref={dropdownRef}>
