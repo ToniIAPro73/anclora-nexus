@@ -72,7 +72,8 @@ const identityAuth = {
     const response = await fetch('/api/auth/anclora-identity/logout', { method: 'POST', credentials: 'same-origin' })
     cachedToken = null
     window.dispatchEvent(new Event('anclora-auth-change'))
-    return { error: response.ok ? null : new Error('Unable to end Nexus session') }
+    const data = response.ok ? await response.json().catch(() => null) as { identityLogoutUrl?: string | null } | null : null
+    return { error: response.ok ? null : new Error('Unable to end Nexus session'), identityLogoutUrl: data?.identityLogoutUrl ?? null }
   },
   onAuthStateChange(callback: (event: IdentityAuthEvent, session: IdentitySession | null) => void) {
     const listener = () => { void this.getSession().then(({ data }) => callback(data.session ? 'SIGNED_IN' : 'SIGNED_OUT', data.session)) }

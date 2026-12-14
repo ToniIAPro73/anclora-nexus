@@ -42,7 +42,12 @@ export function UserMenu() {
   }, [])
 
   const handleLogout = async () => {
-    await database.auth.signOut()
+    const { identityLogoutUrl } = await database.auth.signOut()
+    if (identityLogoutUrl) {
+      // End the central Anclora Identity session too; Identity brings the browser back to Nexus.
+      window.location.assign(identityLogoutUrl)
+      return
+    }
     router.push('/login')
   }
 
