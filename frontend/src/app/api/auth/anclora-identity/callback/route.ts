@@ -8,8 +8,10 @@ import { createNeonDataClient } from '@/lib/neon-data-server'
 export const runtime = 'nodejs'
 
 export async function GET(request: Request) {
+  // Failures return to the sign-in screen, which shows them as a contextual status flag (never a raw JSON page).
+  const fail = (code: 'signin_failed' | 'access_denied' | 'unavailable') => NextResponse.redirect(new URL(`/login?identity_error=${code}`, request.url))
   const stateCookie = await consumeOidcState()
-  if (!stateCookie) return NextResponse.json({ error: 'INVALID_OIDC_STATE' }, { status: 400 })
+  if (!stateCookie) return fail('signin_failed')
 
   const { redirectUri } = getAncloraIdentityConfig()
   const oidc = await getAncloraIdentityOidcConfig()
@@ -23,18 +25,18 @@ export async function GET(request: Request) {
       expectedState: stateCookie.state,
     })
   } catch {
-    return NextResponse.json({ error: 'TOKEN_EXCHANGE_FAILED' }, { status: 400 })
+    return fail('signin_failed')
   }
 
   const idClaims = tokens.claims() as unknown as AncloraIdentityClaims | undefined
-  if (!idClaims?.sub) return NextResponse.json({ error: 'INVALID_ID_TOKEN' }, { status: 400 })
+  if (!idClaims?.sub) return fail('signin_failed')
   let userInfo: Partial<AncloraIdentityClaims> = {}
   if (tokens.access_token) {
     try { userInfo = await fetchUserInfo(oidc, tokens.access_token, idClaims.sub) as unknown as Partial<AncloraIdentityClaims> } catch { /* ID token claims remain authoritative. */ }
   }
   const claims = { ...idClaims, ...userInfo }
   if (claims.email_verified !== true || !claims.email || !hasNexusApplicationAccess(claims)) {
-    return NextResponse.json({ error: 'NEXUS_ACCESS_DENIED' }, { status: 403 })
+    return fail('access_denied')
   }
 
   try {
@@ -47,7 +49,7 @@ export async function GET(request: Request) {
       .select('id,email,full_name,avatar_url')
       .eq('email', claims.email.trim().toLowerCase())
       .maybeSingle()
-    if (profileError || !profile) return NextResponse.json({ error: 'NEXUS_PROFILE_NOT_PROVISIONED' }, { status: 403 })
+    if (profileError || !profile) return fail('access_denied')
 
     const { data: memberships, error: membershipError } = await admin
       .from('organization_members')
@@ -57,7 +59,7 @@ export async function GET(request: Request) {
       .order('updated_at', { ascending: false })
       .limit(1)
     const membership = Array.isArray(memberships) ? memberships[0] : null
-    if (membershipError || !membership) return NextResponse.json({ error: 'NEXUS_ORGANIZATION_MEMBERSHIP_REQUIRED' }, { status: 403 })
+    if (membershipError || !membership) return fail('access_denied')
 
     await createNexusIdentitySession({
       sub: claims.sub,
@@ -71,6 +73,6 @@ export async function GET(request: Request) {
     return NextResponse.redirect(new URL(stateCookie.next, request.url))
   } catch (error) {
     console.error('Nexus Identity callback could not resolve the app profile', error instanceof Error ? error.message : 'unknown error')
-    return NextResponse.json({ error: 'NEXUS_IDENTITY_SESSION_UNAVAILABLE' }, { status: 503 })
+    return fail('unavailable')
   }
 }

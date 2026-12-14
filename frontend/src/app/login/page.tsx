@@ -6,15 +6,26 @@ import { ShieldCheck } from 'lucide-react'
 import { BrandLogo } from '@/components/brand/BrandLogo'
 import { LanguageSelector } from '@/components/layout/LanguageSelector'
 import { ThemeToggle } from '@/components/layout/ThemeToggle'
+import { StatusFlag } from '@/components/auth/StatusFlag'
 import { useI18n } from '@/lib/i18n'
 import { normalizeNextPath } from '@/lib/private-area-access'
 
 export default function LoginPage() {
   const [loginHref, setLoginHref] = useState('/api/auth/anclora-identity/login')
   const { language } = useI18n()
+  const [identityError, setIdentityError] = useState<string | null>(null)
+  const noticeTitle = language === 'en' ? 'Anclora Identity notice' : language === 'de' ? 'Hinweis von Anclora Identity' : 'Aviso de Anclora Identity'
+  const noticeMessage = identityError === 'access_denied'
+    ? (language === 'en' ? 'This account has no access to Anclora Nexus. Contact the Anclora team.' : language === 'de' ? 'Dieses Konto hat keinen Zugriff auf Anclora Nexus. Kontaktieren Sie das Anclora-Team.' : 'Esta cuenta no tiene acceso a Anclora Nexus. Contacta con el equipo de Anclora.')
+    : identityError === 'unavailable'
+      ? (language === 'en' ? 'Anclora Identity is temporarily unavailable. Please try again shortly.' : language === 'de' ? 'Anclora Identity ist vorübergehend nicht erreichbar. Bitte versuchen Sie es gleich erneut.' : 'Anclora Identity no está disponible temporalmente. Vuelve a intentarlo en unos minutos.')
+      : identityError
+        ? (language === 'en' ? 'Sign in with Anclora Identity could not be completed. Please try again.' : language === 'de' ? 'Die Anmeldung mit Anclora Identity konnte nicht abgeschlossen werden. Bitte erneut versuchen.' : 'No se pudo completar el acceso con Anclora Identity. Vuelve a intentarlo.')
+        : null
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     const invite = params.get('invite')
+    setIdentityError(params.get('identity_error'))
     const next = normalizeNextPath(params.get('next') || (invite ? `/invite/${encodeURIComponent(invite)}` : '/dashboard'), '/dashboard')
     setLoginHref(`/api/auth/anclora-identity/login?next=${encodeURIComponent(next)}`)
   }, [])
@@ -39,10 +50,13 @@ export default function LoginPage() {
           </header>
           <div className="px-6 pb-6 pt-0">
             <div className="space-y-4 pt-3">
-              <a href={loginHref} className="identity-login-action flex h-12 w-full items-center justify-center rounded-2xl text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+              <div className="ac-status-flag-anchor">
+              <a href={loginHref} className="identity-login-action flex h-12 w-full items-center justify-center rounded-2xl px-10 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
                 <ShieldCheck className="mr-2 h-5 w-5" aria-hidden="true" />
                 {language === 'en' ? 'Continue with Anclora Identity' : language === 'de' ? 'Mit Anclora Identity fortfahren' : 'Continuar con Anclora Identity'}
               </a>
+                {noticeMessage && <StatusFlag testId="identity-flag" title={noticeTitle} message={noticeMessage} />}
+              </div>
               <p className="text-center text-xs text-gray-500 dark:text-gray-400">Anclora Identity</p>
             </div>
           </div>
