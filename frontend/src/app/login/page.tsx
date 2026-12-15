@@ -57,7 +57,12 @@ export default function LoginPage() {
               </a>
                 {noticeMessage && <StatusFlag testId="identity-flag" title={noticeTitle} message={noticeMessage} />}
               </div>
-              <p className="text-center text-xs text-gray-500 dark:text-gray-400">Anclora Identity</p>
+              <nav aria-label={language === 'en' ? 'Access help' : language === 'de' ? 'Zugangshilfe' : 'Ayuda de acceso'} className="space-y-1 text-center text-xs text-gray-600 dark:text-gray-300">
+                <p>{language === 'en' ? 'Access is granted by your organization administrator. Ask them to invite you.' : language === 'de' ? 'Den Zugang erteilt die Administration Ihrer Organisation. Bitten Sie dort um eine Einladung.' : 'El acceso lo concede el administrador de tu organización. Pídele que te invite.'}</p>
+                <p>
+                  <a className="font-semibold underline underline-offset-2" href={`https://anclora-identity.anclora.com/password/recover?client_id=anclora-nexus&ui_locales=${language}`}>{language === 'en' ? 'Forgot your password?' : language === 'de' ? 'Passwort vergessen?' : '¿Olvidaste tu contraseña?'}</a>
+                </p>
+              </nav>
             </div>
           </div>
         </section>
