@@ -230,6 +230,7 @@ class IdentityProvisioningService:
 
     async def revoke_membership(self, application_id: str, identity_user_id: str) -> Dict[str, Any]:
         """Revoke one product membership through Identity's app-scoped admin surface."""
+        application_id = self._normalize_app_id(application_id)
         url = f"{self.base_url}/api/v1/admin/apps/{application_id}/memberships/{identity_user_id}/revoke"
         headers = {"Authorization": f"Bearer {self.service_token}", "Content-Type": "application/json"}
         async with httpx.AsyncClient(timeout=30.0) as client:

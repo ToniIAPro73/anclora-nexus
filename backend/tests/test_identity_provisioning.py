@@ -79,6 +79,22 @@ async def test_resend_invitation_rotates_a_pending_identity_invitation(provision
 
 
 @pytest.mark.anyio
+async def test_revoke_membership_normalizes_data_lab_product_id(provisioning_service):
+    with patch("httpx.AsyncClient.post") as mock_post:
+        mock_resp = MagicMock()
+        mock_resp.status_code = 200
+        mock_resp.json.return_value = {"outcome": "REVOKED", "membershipId": "mem-qa"}
+        mock_post.return_value = mock_resp
+
+        result = await provisioning_service.revoke_membership("data_lab", "usr-qa")
+
+    assert result == {"outcome": "REVOKED", "membershipId": "mem-qa"}
+    args, kwargs = mock_post.call_args
+    assert args[0].endswith("/api/v1/admin/apps/data-lab/memberships/usr-qa/revoke")
+    assert kwargs["headers"]["Authorization"] == "Bearer test-service-token"
+
+
+@pytest.mark.anyio
 async def test_provision_caso_a_new_identity(provisioning_service):
     """CASO A: Identity does not exist -> create invitation."""
     with patch.object(provisioning_service, "lookup_identity", new_callable=AsyncMock) as mock_lookup, \
