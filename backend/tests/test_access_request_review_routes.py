@@ -49,6 +49,7 @@ def access_request_response(request_id: str = "request-1", status: str = "pendin
         "product": "synergi",
         "source": "syncxml_landing",
         "status": status,
+        "metadata": {"qa_scope": "guesthub"},
         "full_name": "Test User",
         "email": "test@example.com",
         "privacy_accepted": True,
@@ -71,6 +72,7 @@ async def test_list_access_requests_route(app):
             )
 
     assert response.status_code == 200
+    assert response.json()[0]["metadata"] == {"qa_scope": "guesthub"}
     assert response.json()[0]["id"] == "request-1"
     mock_service.list_requests.assert_awaited_once()
     assert mock_service.list_requests.await_args.kwargs["source"].value == "nexus_manual"

@@ -271,6 +271,7 @@ class AccessRequestResponse(BaseModel):
     request_type: Optional[str] = None
     routing_target_domain: Optional[str] = None
     idempotency_key: Optional[str] = None
+    metadata: Optional[dict[str, Any]] = None
     full_name: str
     email: EmailStr
     phone: Optional[str] = None
