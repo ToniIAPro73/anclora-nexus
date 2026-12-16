@@ -180,6 +180,41 @@ async def test_invalid_transition_route_returns_409(app):
 
 
 @pytest.mark.anyio
+async def test_revoke_qa_access_request_route(app):
+    with patch("backend.api.routes.access_requests.access_request_service") as mock_service:
+        mock_service.revoke_qa_request = AsyncMock(
+            return_value=access_request_response("qa-request", status="revoked")
+        )
+
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
+            response = await ac.post(
+                "/api/access-requests/qa-request/revoke",
+                json={"reason": "QA revocation validation"},
+            )
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "revoked"
+    mock_service.revoke_qa_request.assert_awaited_once()
+    assert mock_service.revoke_qa_request.await_args.kwargs["request_id"] == "qa-request"
+
+
+@pytest.mark.anyio
+async def test_revoke_qa_access_request_conflict_route(app):
+    with patch("backend.api.routes.access_requests.access_request_service") as mock_service:
+        mock_service.revoke_qa_request = AsyncMock(
+            side_effect=AccessRequestInvalidTransitionError("not a QA request")
+        )
+
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
+            response = await ac.post(
+                "/api/access-requests/real-request/revoke",
+                json={"reason": "must stay protected"},
+            )
+
+    assert response.status_code == 409
+
+
+@pytest.mark.anyio
 async def test_access_request_audit_route(app):
     with patch("backend.api.routes.access_requests.access_request_service") as mock_service:
         mock_service.list_audit_events = AsyncMock(

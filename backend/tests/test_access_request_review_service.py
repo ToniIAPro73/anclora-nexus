@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock
 from backend.models.access_requests import (
     AccessRequestProduct,
     AccessRequestRejectDecision,
+    AccessRequestRevokeDecision,
     AccessRequestReviewDecision,
     AccessRequestSource,
     AccessRequestStatus,
@@ -151,6 +152,13 @@ class MockAccessRequestRpcQuery:
             })
             self.client.audit_rows.append(params["p_audit_event"])
             return MockResult([row])
+        if self.function_name == "nexus_revoke_qa_access_request":
+            row = next((row for row in self.client.rows if row["id"] == params["p_request_id"] and row["org_id"] == params["p_org_id"] and row["status"] == "approved" and row.get("metadata", {}).get("qa_scope") in {"guesthub", "data-lab"}), None)
+            if row is None:
+                return MockResult([])
+            row.update({"status": "revoked", "reviewed_at": params["p_revoked_at"], "reviewed_by": params["p_reviewer_id"], "admin_notes": params["p_reason"], "updated_at": params["p_revoked_at"]})
+            self.client.audit_rows.append(params["p_audit_event"])
+            return MockResult([row])
         if self.function_name == "nexus_finalize_access_request_provisioning":
             row = next((row for row in self.client.rows if row["id"] == params["p_request_id"] and row["org_id"] == params["p_org_id"] and row["status"] == "approved" and row.get("provisioning_status") == "pending"), None)
             if row is None:
@@ -228,6 +236,59 @@ class MockAuditService:
 @pytest.fixture
 def service():
     return AccessRequestService()
+
+
+@pytest.mark.anyio
+async def test_revoke_rejects_non_qa_requests_before_identity_mutation(monkeypatch, service):
+    row = access_request_record("real-request", status="approved", product="synergi")
+    monkeypatch.setattr("backend.services.access_request_service.neon_service.client", MockNeonClient([row]))
+    revoke_membership = AsyncMock()
+    monkeypatch.setattr("backend.services.access_request_service.identity_provisioning_service.revoke_membership", revoke_membership)
+
+    with pytest.raises(AccessRequestInvalidTransitionError, match="Only isolated QA"):
+        await service.revoke_qa_request(
+            ORG_ID,
+            "real-request",
+            AccessRequestRevokeDecision(reason="QA validation only"),
+            reviewer_id=REVIEWER_ID,
+        )
+
+    revoke_membership.assert_not_awaited()
+
+
+@pytest.mark.anyio
+async def test_revoke_qa_membership_and_records_scoped_request(monkeypatch, service):
+    row = access_request_record("qa-request", status="approved", product="data_lab")
+    row.update({"metadata": {"qa_scope": "data-lab"}, "identity_subject_id": "qa-identity-user"})
+    client = MockNeonClient([row])
+    monkeypatch.setattr("backend.services.access_request_service.neon_service.client", client)
+    revoke_membership = AsyncMock(return_value={"outcome": "REVOKED"})
+    monkeypatch.setattr("backend.services.access_request_service.identity_provisioning_service.revoke_membership", revoke_membership)
+    monkeypatch.setattr(
+        "backend.services.access_request_service.access_request_audit_service.prepare_event",
+        lambda **kwargs: {
+            "action": "access_request.revoked",
+            "actor_id": kwargs["actor_id"],
+            "org_id": kwargs["org_id"],
+            "resource_id": kwargs["access_request_id"],
+            "resource_type": "access_request",
+            "actor_type": "user",
+            "signature": "test-signature",
+            "timestamp": "2026-12-16T00:00:00+00:00",
+            "details": kwargs["metadata"],
+        },
+    )
+
+    result = await service.revoke_qa_request(
+        ORG_ID,
+        "qa-request",
+        AccessRequestRevokeDecision(reason="QA revocation test"),
+        reviewer_id=REVIEWER_ID,
+    )
+
+    assert result["status"] == "revoked"
+    revoke_membership.assert_awaited_once_with("data_lab", "qa-identity-user")
+    assert client.rpc_calls[0][0] == "nexus_revoke_qa_access_request"
 
 
 @pytest.mark.anyio

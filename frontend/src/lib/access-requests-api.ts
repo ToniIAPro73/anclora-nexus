@@ -31,7 +31,8 @@ export type AccessRequestStatus =
   | "pending"
   | "approved"
   | "rejected"
-  | "cancelled";
+  | "cancelled"
+  | "revoked";
 export type AccessRequestDecisionStatus = AccessRequestStatus;
 export type AccessRequestProvisioningStatus =
   | "not_started"
@@ -63,6 +64,7 @@ export interface AccessRequest {
   product: AccessRequestProduct;
   source: AccessRequestSource;
   status: AccessRequestStatus;
+  metadata?: Record<string, unknown> | null;
   schema_version?: string | null;
   intake_domain?: IntakeDomain | null;
   request_type?: IntakeRequestType | null;
@@ -138,6 +140,7 @@ export interface AccessRequestAnalyticsSummary {
   approved_count: number;
   rejected_count: number;
   cancelled_count: number;
+  revoked_count: number;
   requests_by_product: Record<string, number>;
   requests_by_source: Record<string, number>;
   pending_older_than_24h: number;
@@ -286,6 +289,18 @@ export async function rejectAccessRequest(
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
+    },
+  );
+  return readJsonOrThrow(response);
+}
+
+export async function revokeAccessRequest(id: string, reason: string): Promise<AccessRequest> {
+  const response = await authFetch(
+    `/api/access-requests/${encodeURIComponent(id)}/revoke`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason }),
     },
   );
   return readJsonOrThrow(response);

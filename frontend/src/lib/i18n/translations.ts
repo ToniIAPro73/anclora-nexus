@@ -1415,6 +1415,7 @@ export const translations = {
     accessRequestsStatusApproved: "Aprobada",
     accessRequestsStatusRejected: "Rechazada",
     accessRequestsStatusCancelled: "Cancelada",
+    accessRequestsStatusRevoked: "Revocada",
     accessRequestsSourceLanding: "Landing (legado)",
     accessRequestsSourceSynergiApp: "Synergi app",
     accessRequestsSourceDataLabApp: "Data Lab app",
@@ -1441,13 +1442,19 @@ export const translations = {
     accessRequestsRejectionPlaceholder:
       "Explica el motivo operativo del rechazo.",
     accessRequestsApprove: "Aprobar",
+    accessRequestsRevokeReason: "Motivo de revocación del acceso",
+    accessRequestsRevokeReasonPlaceholder: "Indica por qué se revoca este acceso QA.",
     accessRequestsReject: "Rechazar",
+    accessRequestsRevoke: "Revocar acceso",
     accessRequestsApproveTitle: "Aprobar solicitud",
     accessRequestsRejectTitle: "Rechazar solicitud",
+    accessRequestsRevokeTitle: "Revocar acceso QA",
     accessRequestsApproveConfirmCopy:
       "La solicitud pasará a aprobada y Nexus intentará enviar el email de decisión.",
     accessRequestsRejectConfirmCopy:
       "La solicitud pasará a rechazada y Nexus intentará enviar el email de decisión.",
+    accessRequestsRevokeConfirmCopy:
+      "Se revocará el acceso QA concedido por esta solicitud. Indica el motivo para el registro de auditoría.",
     accessRequestsCancel: "Cancelar",
     accessRequestsSubmitting: "Registrando...",
     accessRequestsEmailStatus: "Estado de email",
@@ -2921,6 +2928,7 @@ export const translations = {
     accessRequestsStatusApproved: "Approved",
     accessRequestsStatusRejected: "Rejected",
     accessRequestsStatusCancelled: "Cancelled",
+    accessRequestsStatusRevoked: "Revoked",
     accessRequestsSourceLanding: "Landing (legacy)",
     accessRequestsSourceSynergiApp: "Synergi app",
     accessRequestsSourceDataLabApp: "Data Lab app",
@@ -2947,13 +2955,19 @@ export const translations = {
     accessRequestsRejectionPlaceholder:
       "Explain the operational reason for rejection.",
     accessRequestsApprove: "Approve",
+    accessRequestsRevokeReason: "QA access revocation reason",
+    accessRequestsRevokeReasonPlaceholder: "Explain why this QA access is being revoked.",
     accessRequestsReject: "Reject",
+    accessRequestsRevoke: "Revoke access",
     accessRequestsApproveTitle: "Approve request",
     accessRequestsRejectTitle: "Reject request",
+    accessRequestsRevokeTitle: "Revoke QA access",
     accessRequestsApproveConfirmCopy:
       "The request will move to approved and Nexus will attempt to send the decision email.",
     accessRequestsRejectConfirmCopy:
       "The request will move to rejected and Nexus will attempt to send the decision email.",
+    accessRequestsRevokeConfirmCopy:
+      "The QA access granted through this request will be revoked. Provide a reason for the audit record.",
     accessRequestsCancel: "Cancel",
     accessRequestsSubmitting: "Submitting...",
     accessRequestsEmailStatus: "Email status",
@@ -4334,6 +4348,7 @@ export const translations = {
     accessRequestsStatusApproved: "Genehmigt",
     accessRequestsStatusRejected: "Abgelehnt",
     accessRequestsStatusCancelled: "Abgebrochen",
+    accessRequestsStatusRevoked: "Widerrufen",
     accessRequestsSourceLanding: "Landing (veraltet)",
     accessRequestsSourceSynergiApp: "Synergi app",
     accessRequestsSourceDataLabApp: "Data Lab app",
@@ -4361,13 +4376,19 @@ export const translations = {
     accessRequestsRejectionPlaceholder:
       "Operativen Grund der Ablehnung erklären.",
     accessRequestsApprove: "Genehmigen",
+    accessRequestsRevokeReason: "Grund für den Entzug des QA-Zugriffs",
+    accessRequestsRevokeReasonPlaceholder: "Erkläre, warum dieser QA-Zugriff widerrufen wird.",
     accessRequestsReject: "Ablehnen",
+    accessRequestsRevoke: "Zugriff widerrufen",
     accessRequestsApproveTitle: "Anfrage genehmigen",
     accessRequestsRejectTitle: "Anfrage ablehnen",
+    accessRequestsRevokeTitle: "QA-Zugriff widerrufen",
     accessRequestsApproveConfirmCopy:
       "Die Anfrage wird genehmigt und Nexus versucht, die Entscheidungs-E-Mail zu senden.",
     accessRequestsRejectConfirmCopy:
       "Die Anfrage wird abgelehnt und Nexus versucht, die Entscheidungs-E-Mail zu senden.",
+    accessRequestsRevokeConfirmCopy:
+      "Der über diese Anfrage gewährte QA-Zugriff wird widerrufen. Gib einen Grund für den Prüfvermerk an.",
     accessRequestsCancel: "Abbrechen",
     accessRequestsSubmitting: "Speichern...",
     accessRequestsEmailStatus: "E-Mail-Status",
@@ -6067,6 +6088,7 @@ export const translations = {
     accessRequestsStatusApproved: "Aprovada",
     accessRequestsStatusRejected: "Rebutjada",
     accessRequestsStatusCancelled: "Cancel·lada",
+    accessRequestsStatusRevoked: "Revocada",
     accessRequestsSourceLanding: "Landing (llegat)",
     accessRequestsSourceSynergiApp: "Synergi app",
     accessRequestsSourceDataLabApp: "Data Lab app",
@@ -6092,13 +6114,19 @@ export const translations = {
     accessRequestsRejectionReason: "Motiu de rebuig",
     accessRequestsRejectionPlaceholder: "Explica el motiu operatiu del rebuig.",
     accessRequestsApprove: "Aprovar",
+    accessRequestsRevokeReason: "Motiu de revocació de l'accés QA",
+    accessRequestsRevokeReasonPlaceholder: "Indica per què es revoca aquest accés QA.",
     accessRequestsReject: "Rebutjar",
+    accessRequestsRevoke: "Revocar l'accés",
     accessRequestsApproveTitle: "Aprovar sol·licitud",
     accessRequestsRejectTitle: "Rebutjar sol·licitud",
+    accessRequestsRevokeTitle: "Revocar l'accés QA",
     accessRequestsApproveConfirmCopy:
       "La sol·licitud passarà a aprovada i Nexus intentarà enviar l'email de decisió.",
     accessRequestsRejectConfirmCopy:
       "La sol·licitud passarà a rebutjada i Nexus intentarà enviar l'email de decisió.",
+    accessRequestsRevokeConfirmCopy:
+      "Es revocarà l'accés QA concedit per aquesta sol·licitud. Indica el motiu per al registre d'auditoria.",
     accessRequestsCancel: "Cancel·lar",
     accessRequestsSubmitting: "Registrant...",
     accessRequestsEmailStatus: "Estat d'email",

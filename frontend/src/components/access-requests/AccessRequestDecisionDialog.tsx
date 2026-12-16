@@ -9,7 +9,7 @@ type Translate = (key: TranslationKey) => string
 
 interface AccessRequestDecisionDialogProps {
   request: AccessRequest | null
-  mode: 'approve' | 'reject' | null
+  mode: 'approve' | 'reject' | 'revoke' | null
   adminNotes: string
   rejectionReason: string
   submitting: boolean
@@ -37,8 +37,9 @@ export function AccessRequestDecisionDialog({
   if (!request || !mode) return null
 
   const isReject = mode === 'reject'
-  const title = isReject ? t('accessRequestsRejectTitle') : t('accessRequestsApproveTitle')
-  const disabled = submitting || (isReject && !rejectionReason.trim())
+  const isRevoke = mode === 'revoke'
+  const title = isReject ? t('accessRequestsRejectTitle') : isRevoke ? t('accessRequestsRevokeTitle') : t('accessRequestsApproveTitle')
+  const disabled = submitting || (isReject && !rejectionReason.trim()) || (isRevoke && !adminNotes.trim())
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy-darker/80 p-4 backdrop-blur-sm">
@@ -64,7 +65,7 @@ export function AccessRequestDecisionDialog({
         <div className="mt-5 rounded-xl border border-gold/20 bg-gold/10 p-3 text-sm text-gold">
           <div className="flex gap-2">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-            <p>{isReject ? t('accessRequestsRejectConfirmCopy') : t('accessRequestsApproveConfirmCopy')}</p>
+            <p>{isReject ? t('accessRequestsRejectConfirmCopy') : isRevoke ? t('accessRequestsRevokeConfirmCopy') : t('accessRequestsApproveConfirmCopy')}</p>
           </div>
         </div>
 
@@ -82,12 +83,12 @@ export function AccessRequestDecisionDialog({
           ) : null}
 
           <label className="block">
-            <span className="mb-2 block text-sm font-semibold text-soft-white">{t('accessRequestsAdminNotes')}</span>
+            <span className="mb-2 block text-sm font-semibold text-soft-white">{isRevoke ? t('accessRequestsRevokeReason') : t('accessRequestsAdminNotes')}</span>
             <textarea
               className="ui-textarea"
               value={adminNotes}
               onChange={(event) => onAdminNotesChange(event.target.value)}
-              placeholder={t('accessRequestsAdminNotesPlaceholder')}
+              placeholder={isRevoke ? t('accessRequestsRevokeReasonPlaceholder') : t('accessRequestsAdminNotesPlaceholder')}
             />
           </label>
         </div>
@@ -104,7 +105,7 @@ export function AccessRequestDecisionDialog({
           </button>
           <button type="button" onClick={onSubmit} className="btn-action h-10 px-4" disabled={disabled}>
             <CheckCircle2 className="h-4 w-4" />
-            {submitting ? t('accessRequestsSubmitting') : isReject ? t('accessRequestsReject') : t('accessRequestsApprove')}
+            {submitting ? t('accessRequestsSubmitting') : isReject ? t('accessRequestsReject') : isRevoke ? t('accessRequestsRevoke') : t('accessRequestsApprove')}
           </button>
         </div>
       </section>

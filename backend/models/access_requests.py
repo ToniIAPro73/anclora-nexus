@@ -24,12 +24,24 @@ class AccessRequestStatus(str, Enum):
     APPROVED = "approved"
     REJECTED = "rejected"
     CANCELLED = "cancelled"
+    REVOKED = "revoked"
 
 class AccessRequestDecisionStatus(str, Enum):
     PENDING = "pending"
     APPROVED = "approved"
     REJECTED = "rejected"
     CANCELLED = "cancelled"
+    REVOKED = "revoked"
+
+class AccessRequestRevokeDecision(BaseModel):
+    reason: str
+
+    @field_validator("reason")
+    @classmethod
+    def validate_reason(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("reason is required")
+        return value.strip()
 
 class AccessRequestProvisioningStatus(str, Enum):
     NOT_STARTED = "not_started"
@@ -232,6 +244,7 @@ class AccessRequestAnalyticsSummary(BaseModel):
     approved_count: int
     rejected_count: int
     cancelled_count: int
+    revoked_count: int = 0
     requests_by_product: Dict[str, int]
     requests_by_source: Dict[str, int]
     pending_older_than_24h: int

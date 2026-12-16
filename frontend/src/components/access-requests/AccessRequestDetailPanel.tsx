@@ -1,6 +1,6 @@
 'use client'
 
-import { CheckCircle2, ClipboardList, XCircle } from 'lucide-react'
+import { CheckCircle2, ClipboardList, ShieldOff, XCircle } from 'lucide-react'
 import type { TranslationKey } from '@/lib/i18n'
 import type { AccessRequest, AccessRequestAuditEvent, AccessRequestLifecycle } from '@/lib/access-requests-api'
 import { AccessRequestLifecyclePanel } from './AccessRequestLifecyclePanel'
@@ -20,6 +20,7 @@ interface AccessRequestDetailPanelProps {
   retryingProvisioning: boolean
   onApprove: () => void
   onReject: () => void
+  onRevoke: () => void
   onRetryDecisionEmail: () => void
   onRetryProvisioning: () => void
   t: Translate
@@ -65,6 +66,7 @@ export function AccessRequestDetailPanel({
   retryingProvisioning,
   onApprove,
   onReject,
+  onRevoke,
   onRetryDecisionEmail,
   onRetryProvisioning,
   t,
@@ -84,6 +86,10 @@ export function AccessRequestDetailPanel({
   }
 
   const isPending = request.status === 'pending'
+  const isQaApproved =
+    request.status === 'approved' &&
+    ((request.product === 'guesthub' && request.metadata?.qa_scope === 'guesthub') ||
+      (request.product === 'data_lab' && request.metadata?.qa_scope === 'data-lab'))
 
   return (
     <section className="surface-primary surface-copy-safe rounded-2xl border border-soft-subtle bg-navy-surface/35 p-5">
@@ -104,6 +110,12 @@ export function AccessRequestDetailPanel({
               {t('accessRequestsReject')}
             </button>
           </div>
+        ) : null}
+        {isQaApproved ? (
+          <button type="button" onClick={onRevoke} className="btn-create h-10 px-4 text-rose-200 border-rose-400/35">
+            <ShieldOff className="h-4 w-4" />
+            {t('accessRequestsRevoke')}
+          </button>
         ) : null}
       </div>
 

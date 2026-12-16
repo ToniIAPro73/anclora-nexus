@@ -36,6 +36,7 @@ export function statusLabel(status: AccessRequestStatus, t: Translate): string {
     approved: "accessRequestsStatusApproved",
     rejected: "accessRequestsStatusRejected",
     cancelled: "accessRequestsStatusCancelled",
+    revoked: "accessRequestsStatusRevoked",
   };
   return t(labels[status]);
 }

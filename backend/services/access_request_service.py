@@ -12,6 +12,7 @@ from backend.models.access_requests import (
     AccessRequestProduct,
     AccessRequestProvisioningStatus,
     AccessRequestRejectDecision,
+    AccessRequestRevokeDecision,
     AccessRequestReviewDecision,
     AccessRequestSlaItem,
     AccessRequestSlaReason,
@@ -33,6 +34,7 @@ TERMINAL_ACCESS_REQUEST_STATUSES = {
     AccessRequestStatus.APPROVED.value,
     AccessRequestStatus.REJECTED.value,
     AccessRequestStatus.CANCELLED.value,
+    AccessRequestStatus.REVOKED.value,
 }
 DECISION_EMAIL_AUDIT_ACTIONS = {
     "access_request.email_sent",
@@ -274,6 +276,7 @@ class AccessRequestService:
             approved_count=status_counts[AccessRequestStatus.APPROVED.value],
             rejected_count=status_counts[AccessRequestStatus.REJECTED.value],
             cancelled_count=status_counts[AccessRequestStatus.CANCELLED.value],
+            revoked_count=status_counts[AccessRequestStatus.REVOKED.value],
             requests_by_product=requests_by_product,
             requests_by_source=requests_by_source,
             pending_older_than_24h=pending_older_than_24h,
@@ -613,6 +616,63 @@ class AccessRequestService:
         )
         record["decision_email"] = await self._send_decision_email(record)
         record["lifecycle"] = self._build_lifecycle(record, [], record["decision_email"]).model_dump(mode="json")
+        return record
+
+    async def revoke_qa_request(
+        self,
+        org_id: str,
+        request_id: str,
+        decision: AccessRequestRevokeDecision,
+        reviewer_id: str,
+    ) -> Dict[str, Any]:
+        reviewer_id = reviewer_id.strip()
+        if not reviewer_id:
+            raise ValueError("reviewer_id is required")
+
+        record = await self.get_request(org_id=org_id, request_id=request_id)
+        product = str(record.get("product") or "")
+        metadata = record.get("metadata") if isinstance(record.get("metadata"), dict) else {}
+        expected_qa_scope = {"guesthub": "guesthub", "data_lab": "data-lab"}.get(product)
+        if record.get("status") != AccessRequestStatus.APPROVED.value:
+            raise AccessRequestInvalidTransitionError("Only approved access requests can be revoked")
+        if not expected_qa_scope or metadata.get("qa_scope") != expected_qa_scope:
+            raise AccessRequestInvalidTransitionError("Only isolated QA access requests can be revoked through this route")
+
+        identity_user_id = record.get("identity_subject_id")
+        if not identity_user_id:
+            user = await identity_provisioning_service.lookup_identity(str(record.get("email") or ""))
+            identity_user_id = user.get("id") if user else None
+
+        invitation_id = record.get("identity_invitation_id")
+        if identity_user_id:
+            await identity_provisioning_service.revoke_membership(product, str(identity_user_id))
+        elif invitation_id:
+            await identity_provisioning_service.revoke_invitation(product, str(invitation_id))
+        else:
+            raise AccessRequestInvalidTransitionError("Approved QA request has no revocable Identity access")
+
+        now = self._now()
+        revoke_event = access_request_audit_service.prepare_event(
+            org_id=org_id,
+            access_request_id=request_id,
+            event_type="access_request.revoked",
+            actor_id=reviewer_id,
+            actor_type="user",
+            metadata={"reason": decision.reason, "product": product, "qa_scope": expected_qa_scope},
+        )
+        record = self._rpc_record(
+            "nexus_revoke_qa_access_request",
+            {
+                "p_org_id": org_id,
+                "p_request_id": request_id,
+                "p_reviewer_id": reviewer_id,
+                "p_reason": decision.reason,
+                "p_revoked_at": now,
+                "p_audit_event": revoke_event,
+            },
+            "Approved QA request is no longer revocable",
+        )
+        record["lifecycle"] = self._build_lifecycle(record, []).model_dump(mode="json")
         return record
 
     async def retry_provisioning(

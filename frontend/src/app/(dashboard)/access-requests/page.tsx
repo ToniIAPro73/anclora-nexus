@@ -12,6 +12,7 @@ import {
   getAccessRequestLifecycle,
   listAccessRequests,
   rejectAccessRequest,
+  revokeAccessRequest,
   retryAccessRequestDecisionEmail,
   retryAccessRequestProvisioning,
   type AccessRequest,
@@ -54,13 +55,13 @@ export default function AccessRequestsPage() {
   const [lifecycleError, setLifecycleError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
   const [decisionError, setDecisionError] = useState<string | null>(null)
-  const [decisionMode, setDecisionMode] = useState<'approve' | 'reject' | null>(null)
+  const [decisionMode, setDecisionMode] = useState<'approve' | 'reject' | 'revoke' | null>(null)
   const [adminNotes, setAdminNotes] = useState('')
   const [rejectionReason, setRejectionReason] = useState('')
 
   const selectedId = selected?.id ?? null
   const pendingVisibleCount = requests.filter((request) => request.status === 'pending').length
-  const decidedVisibleCount = requests.filter((request) => request.status === 'approved' || request.status === 'rejected').length
+  const decidedVisibleCount = requests.filter((request) => ['approved', 'rejected', 'revoked'].includes(request.status)).length
 
   const formatApiError = useCallback((err: unknown, fallbackKey: Parameters<typeof t>[0]) => {
     if (err instanceof ApiError) {
@@ -173,7 +174,7 @@ export default function AccessRequestsPage() {
     }
   }
 
-  function openDecision(mode: 'approve' | 'reject') {
+  function openDecision(mode: 'approve' | 'reject' | 'revoke') {
     setDecisionMode(mode)
     setDecisionError(null)
     setAdminNotes('')
@@ -188,7 +189,9 @@ export default function AccessRequestsPage() {
     setSuccess(null)
     try {
       let payload: AccessRequest
-      if (selected.product === 'syncxml') {
+      if (decisionMode === 'revoke') {
+        payload = await revokeAccessRequest(selected.id, adminNotes.trim())
+      } else if (selected.product === 'syncxml') {
         const syncXmlPayload =
           decisionMode === 'approve'
             ? await approveSyncXmlPilot(selected.id, {
@@ -362,6 +365,7 @@ export default function AccessRequestsPage() {
                     <option value="approved">{t('accessRequestsStatusApproved')}</option>
                     <option value="rejected">{t('accessRequestsStatusRejected')}</option>
                     <option value="cancelled">{t('accessRequestsStatusCancelled')}</option>
+                    <option value="revoked">{t('accessRequestsStatusRevoked')}</option>
                   </select>
                 </label>
                 <label className="min-w-0">
@@ -422,6 +426,7 @@ export default function AccessRequestsPage() {
               retryingProvisioning={retryingProvisioning}
               onApprove={() => openDecision('approve')}
               onReject={() => openDecision('reject')}
+              onRevoke={() => openDecision('revoke')}
               onRetryDecisionEmail={() => void retryDecisionEmail()}
               onRetryProvisioning={() => void retryProvisioning()}
               t={t}

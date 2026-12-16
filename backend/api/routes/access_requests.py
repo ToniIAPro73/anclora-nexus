@@ -9,6 +9,7 @@ from backend.models.access_requests import (
     AccessRequestLifecycleResponse,
     AccessRequestProduct,
     AccessRequestRejectDecision,
+    AccessRequestRevokeDecision,
     AccessRequestResponse,
     AccessRequestReviewDecision,
     AccessRequestSlaScanResponse,
@@ -207,6 +208,28 @@ async def reject_access_request(
 ):
     try:
         return await access_request_service.reject_request(
+            org_id=org_id,
+            request_id=request_id,
+            decision=decision,
+            reviewer_id=current_user.id,
+        )
+    except AccessRequestNotFoundError as e:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+    except AccessRequestInvalidTransitionError as e:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
+
+
+@router.post("/{request_id}/revoke", response_model=AccessRequestResponse)
+async def revoke_qa_access_request(
+    request_id: str,
+    decision: AccessRequestRevokeDecision,
+    org_id: str = Depends(get_org_id),
+    current_user=Depends(require_access_request_reviewer),
+):
+    try:
+        return await access_request_service.revoke_qa_request(
             org_id=org_id,
             request_id=request_id,
             decision=decision,

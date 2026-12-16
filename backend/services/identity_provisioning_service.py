@@ -228,6 +228,26 @@ class IdentityProvisioningService:
                 _safe_identity_response(resp),
             )
 
+    async def revoke_membership(self, application_id: str, identity_user_id: str) -> Dict[str, Any]:
+        """Revoke one product membership through Identity's app-scoped admin surface."""
+        url = f"{self.base_url}/api/v1/admin/apps/{application_id}/memberships/{identity_user_id}/revoke"
+        headers = {"Authorization": f"Bearer {self.service_token}", "Content-Type": "application/json"}
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            resp = await client.post(url, headers=headers)
+            if resp.status_code == 200:
+                return resp.json()
+            raise IdentityProvisioningError("Revoke membership", resp.status_code, _safe_identity_response(resp))
+
+    async def revoke_invitation(self, application_id: str, invitation_id: str) -> Dict[str, Any]:
+        """Revoke one pending product invitation through Identity's app-scoped admin surface."""
+        url = f"{self.base_url}/api/v1/admin/apps/{application_id}/invitations/{invitation_id}/revoke"
+        headers = {"Authorization": f"Bearer {self.service_token}", "Content-Type": "application/json"}
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            resp = await client.post(url, headers=headers)
+            if resp.status_code == 200:
+                return resp.json()
+            raise IdentityProvisioningError("Revoke invitation", resp.status_code, _safe_identity_response(resp))
+
     async def provision_approved_request(
         self,
         request: Dict[str, Any],
