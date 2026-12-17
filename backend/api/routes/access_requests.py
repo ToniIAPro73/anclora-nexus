@@ -1,7 +1,10 @@
+import hashlib
+import hmac
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
 
+from backend.config import settings
 from backend.api.deps import get_current_user, get_org_id, require_access_request_reviewer
 from backend.models.access_requests import (
     AccessRequestAuditEventResponse,
@@ -241,3 +244,146 @@ async def revoke_qa_access_request(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
+
+
+def _require_operator(authorization: Optional[str] = Header(None)) -> str:
+    expected = (settings.OPERATOR_ACCESS_TOKEN_SHA256 or "").strip().lower()
+    if not expected:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Unauthorized")
+    token = authorization[len("Bearer "):].strip()
+    digest = hashlib.sha256(token.encode("utf-8")).hexdigest().lower()
+    if not hmac.compare_digest(digest, expected):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Unauthorized")
+    return "command_center"
+
+
+def _serialize_operator_request(row: dict) -> dict:
+    product = row.get("product") or "nexus"
+    req_type = row.get("request_type") or "access_request"
+    is_collab = req_type == "partner_admission" or product == "synergi"
+    return {
+        "id": str(row.get("id")),
+        "email": row.get("email"),
+        "display_name": row.get("full_name"),
+        "company": row.get("company_name"),
+        "plan": product,
+        "selected_apps": [product] if product else [],
+        "product": product,
+        "request_type": req_type,
+        "category": "collaboration" if is_collab else "access",
+        "message": row.get("notes") or row.get("use_case"),
+        "status": row.get("status"),
+        "provisioning_status": row.get("provisioning_status"),
+        "created_at": row.get("created_at"),
+        "decided_by": row.get("reviewed_by"),
+        "decided_at": row.get("reviewed_at"),
+    }
+
+
+@router.get("/operator/access-requests")
+async def operator_list_access_requests(
+    status_filter: Optional[AccessRequestStatus] = Query(None, alias="status"),
+    _operator: str = Depends(_require_operator),
+):
+    rows = await access_request_service.list_requests(
+        org_id=settings.PUBLIC_CTA_ORG_ID,
+        status=status_filter,
+        intake_domain="access_request",
+        limit=100,
+    )
+    return [_serialize_operator_request(r) for r in rows]
+
+
+@router.get("/operator/invitations")
+async def operator_list_invitations(
+    _operator: str = Depends(_require_operator),
+):
+    rows = await access_request_service.list_requests(
+        org_id=settings.PUBLIC_CTA_ORG_ID,
+        status=AccessRequestStatus.APPROVED,
+        intake_domain="access_request",
+        limit=100,
+    )
+    return [
+        {
+            "email": r.get("email"),
+            "status": r.get("provisioning_status") or r.get("status"),
+            "created_at": r.get("reviewed_at") or r.get("created_at"),
+            "expires_at": None,
+            "plan": r.get("product"),
+            "apps": [r.get("product")] if r.get("product") else [],
+        }
+        for r in rows
+    ]
+
+
+@router.post("/operator/access-requests/{request_id}/approve")
+async def operator_approve_access_request(
+    request_id: str,
+    operator: str = Depends(_require_operator),
+):
+    try:
+        current = await access_request_service.get_request(org_id=settings.PUBLIC_CTA_ORG_ID, request_id=request_id)
+        if current.get("status") == AccessRequestStatus.APPROVED.value:
+            return {**_serialize_operator_request(current), "already_approved": True}
+        updated = await access_request_service.approve_request(
+            org_id=settings.PUBLIC_CTA_ORG_ID,
+            request_id=request_id,
+            decision=AccessRequestReviewDecision(admin_notes="Approved via Command Center"),
+            reviewer_id=operator,
+        )
+        return _serialize_operator_request(updated)
+    except AccessRequestNotFoundError as e:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+    except AccessRequestInvalidTransitionError as e:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e))
+
+
+@router.post("/operator/access-requests/{request_id}/reject")
+async def operator_reject_access_request(
+    request_id: str,
+    operator: str = Depends(_require_operator),
+):
+    try:
+        current = await access_request_service.get_request(org_id=settings.PUBLIC_CTA_ORG_ID, request_id=request_id)
+        if current.get("status") == AccessRequestStatus.REJECTED.value:
+            return {**_serialize_operator_request(current), "already_rejected": True}
+        updated = await access_request_service.reject_request(
+            org_id=settings.PUBLIC_CTA_ORG_ID,
+            request_id=request_id,
+            decision=AccessRequestRejectDecision(rejection_reason="Rejected via Command Center"),
+            reviewer_id=operator,
+        )
+        return _serialize_operator_request(updated)
+    except AccessRequestNotFoundError as e:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+    except AccessRequestInvalidTransitionError as e:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e))
+
+
+@router.get("/operator/notifications")
+async def operator_list_notifications(
+    _operator: str = Depends(_require_operator),
+):
+    return await access_request_service.list_operator_notifications(org_id=settings.PUBLIC_CTA_ORG_ID)
+
+
+@router.post("/operator/notifications/read-all")
+async def operator_mark_all_notifications_read(
+    operator: str = Depends(_require_operator),
+):
+    return await access_request_service.mark_all_operator_notifications_read(
+        org_id=settings.PUBLIC_CTA_ORG_ID, actor_id=operator
+    )
+
+
+@router.post("/operator/notifications/{request_id}/read")
+async def operator_mark_notification_read(
+    request_id: str,
+    operator: str = Depends(_require_operator),
+):
+    return await access_request_service.mark_operator_notification_read(
+        org_id=settings.PUBLIC_CTA_ORG_ID, request_id=request_id, actor_id=operator
+    )

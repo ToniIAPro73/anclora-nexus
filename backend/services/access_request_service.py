@@ -110,7 +110,14 @@ class AccessRequestService:
             },
         )
         
-        # 4. TODO: Internal notification
+        # 4. Internal notification (audit-backed bell + best-effort owner email)
+        try:
+            owner_to = (getattr(settings, "ACCESS_REQUEST_OWNER_NOTIFY_EMAIL", "") or "").strip()
+            req_email = str(record.get("email") or "").strip().lower()
+            if owner_to and not req_email.endswith(".local") and hasattr(access_request_email_service, "send_owner_notification_email"):
+                access_request_email_service.send_owner_notification_email(record, to_email=owner_to)
+        except Exception as notify_err:
+            logger.warning("Owner notification failed for access request %s: %s", record.get("id"), notify_err)
         logger.info(f"Access request created: {record['id']} for {record['email']}")
         
         return {
@@ -1153,5 +1160,71 @@ class AccessRequestService:
                 metadata={"error": str(e), "status": record.get("status")},
             )
             return {"status": "failed", "error": str(e)}
+
+    async def list_operator_notifications(self, org_id: str, limit: int = 30) -> Dict[str, Any]:
+        rows = await self.list_requests(
+            org_id=org_id,
+            intake_domain="access_request",
+            limit=limit,
+        )
+        read_map: Dict[str, str] = {}
+        try:
+            audit_res = neon_service.client.rpc(
+                "nexus_list_access_request_audit_events",
+                {"p_org_id": org_id, "p_limit": 200},
+            ).execute()
+            for ev in audit_res.data or []:
+                if ev.get("event_type") == "access_request.notification_read" and ev.get("access_request_id"):
+                    rid = str(ev["access_request_id"])
+                    if rid not in read_map:
+                        read_map[rid] = ev.get("created_at") or self._now()
+        except Exception as e:
+            logger.warning("Could not load notification read events: %s", e)
+
+        notifications = []
+        unread_count = 0
+        for row in rows:
+            rid = str(row.get("id"))
+            req_status = row.get("status") or "pending"
+            read_at = read_map.get(rid) or (row.get("reviewed_at") if req_status != "pending" else None)
+            if not read_at:
+                unread_count += 1
+            product = row.get("product") or "nexus"
+            req_type = row.get("request_type") or "access_request"
+            notifications.append({
+                "id": rid,
+                "requestId": rid,
+                "sourceProduct": "nexus",
+                "email": row.get("email") or "",
+                "displayName": row.get("full_name") or row.get("email") or "",
+                "company": row.get("company_name"),
+                "plan": product,
+                "selectedApps": [product] if product else [],
+                "category": "collaboration" if req_type == "partner_admission" or product == "synergi" else "access",
+                "requestStatus": req_status,
+                "readAt": read_at,
+                "createdAt": row.get("created_at") or self._now(),
+            })
+        return {"unreadCount": unread_count, "notifications": notifications}
+
+    async def mark_operator_notification_read(self, org_id: str, request_id: str, actor_id: str = "command_center") -> Dict[str, Any]:
+        await self._log_audit_event(
+            org_id=org_id,
+            access_request_id=request_id,
+            event_type="access_request.notification_read",
+            actor_id=actor_id,
+            actor_type="operator",
+        )
+        return {"ok": True, "id": request_id}
+
+    async def mark_all_operator_notifications_read(self, org_id: str, actor_id: str = "command_center") -> Dict[str, Any]:
+        data = await self.list_operator_notifications(org_id=org_id, limit=50)
+        count = 0
+        for n in data.get("notifications") or []:
+            if not n.get("readAt"):
+                await self.mark_operator_notification_read(org_id=org_id, request_id=n["requestId"], actor_id=actor_id)
+                count += 1
+        return {"ok": True, "marked": count}
+
 
 access_request_service = AccessRequestService()

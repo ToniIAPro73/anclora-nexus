@@ -103,6 +103,9 @@ class Settings(BaseSettings):
     IDENTITY_SERVICE_URL: str = "http://localhost:4001"
     IDENTITY_SERVICE_TOKEN: Optional[str] = None
     IDENTITY_PROVISIONING_ENABLED: bool = True
+    OPERATOR_ACCESS_TOKEN_SHA256: Optional[str] = None
+    COMMAND_CENTER_URL: str = "https://command-center.dev.anclora.com"
+    ACCESS_REQUEST_OWNER_NOTIFY_EMAIL: str = "no-reply@anclora.com"
 
     # Hermes Worker Settings
     HERMES_WORKER_URL: str = "http://localhost:8787"
