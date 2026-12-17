@@ -455,5 +455,45 @@ class AccessRequestEmailService:
             "delivery": delivery,
         }
 
+    def send_owner_notification_email(self, record: Dict[str, Any], to_email: str) -> Dict[str, Any]:
+        transport = get_email_transport_summary()
+        product = _product_label(record)
+        req_id = str(record.get("id") or "")
+        req_type = str(record.get("request_type") or "access_request")
+        kind_label = "Colaboración / Partner" if req_type == "partner_admission" or record.get("product") == "synergi" else "Solicitud de acceso"
+        cc_base = (getattr(settings, "COMMAND_CENTER_URL", "https://command-center.dev.anclora.com") or "https://command-center.dev.anclora.com").rstrip("/")
+        review_url = f"{cc_base}/access?product=nexus&request={req_id}"
+        subject = f"Command Center · {kind_label} — {product}"
+        rows = [
+            ("Tipo", kind_label),
+            ("Producto", product),
+            ("Solicitante", _full_name(record)),
+            ("Correo", _email_to(record)),
+            ("Empresa", record.get("company") or record.get("company_name") or "—"),
+        ]
+        html_body = _html_shell(
+            eyebrow=f"Anclora · {kind_label}",
+            title=f"Nueva solicitud para {product}",
+            paragraphs=[
+                "Se ha recibido una nueva solicitud pendiente de revisión en Command Center.",
+                "Puedes aprobarla o rechazarla directamente desde la bandeja de Accesos.",
+            ],
+            cta_label="Revisar en Command Center",
+            cta_url=review_url,
+            details_rows=rows,
+        )
+        text_body = f"{kind_label} — {product}\nSolicitante: {_full_name(record)} ({_email_to(record)})\nRevisar en Command Center: {review_url}\n"
+        if not transport["native_email_enabled"]:
+            logger.info("Owner notification email skipped: native email is not configured")
+            return {"status": "skipped", "transport": "unavailable", "to": to_email, "subject": subject}
+        delivery = send_email_native(
+            to_email=to_email,
+            subject=subject,
+            body=text_body,
+            html=html_body,
+            from_email=_nexus_sender(),
+        )
+        return {"status": "sent", "transport": transport["provider"], "to": to_email, "subject": subject, "delivery": delivery}
+
 
 access_request_email_service = AccessRequestEmailService()

@@ -189,7 +189,16 @@ def _upsert_intake_access_request(
     result = neon_service.client.table("access_requests").insert(record).execute()
     if not result.data:
         raise RuntimeError("Failed to persist access request from intake forward")
-    return {"id": result.data[0]["id"], "idempotent": False}
+    created_row = result.data[0]
+    try:
+        from backend.services.access_request_email_service import access_request_email_service
+        owner_to = (getattr(settings, "ACCESS_REQUEST_OWNER_NOTIFY_EMAIL", "") or "").strip()
+        req_email = str(created_row.get("email") or "").strip().lower()
+        if owner_to and not req_email.endswith(".local") and "+qa" not in req_email:
+            access_request_email_service.send_owner_notification_email(created_row, to_email=owner_to)
+    except Exception as notify_err:
+        logger.warning("Owner notification failed on intake webhook %s: %s", created_row.get("id"), notify_err)
+    return {"id": created_row["id"], "idempotent": False}
 
 
 def _qa_org_id(value: Optional[str]) -> str:
