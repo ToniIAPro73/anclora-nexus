@@ -1,6 +1,7 @@
 import json
 import logging
 import re
+import uuid
 from typing import Any, Dict, Optional
 import httpx
 from backend.config import settings
@@ -162,9 +163,15 @@ class IdentityProvisioningService:
             "Authorization": f"Bearer {self.service_token}",
             "Content-Type": "application/json",
         }
+        inviter_uuid = None
+        if reviewer_id:
+            try:
+                inviter_uuid = str(uuid.UUID(str(reviewer_id)))
+            except ValueError:
+                inviter_uuid = None
         payload = {
             "email": email,
-            "invitedByIdentityUserId": reviewer_id,
+            "invitedByIdentityUserId": inviter_uuid,
             "locale": locale,
         }
         if application_role:

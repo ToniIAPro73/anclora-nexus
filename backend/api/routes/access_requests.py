@@ -327,6 +327,13 @@ async def operator_approve_access_request(
     try:
         current = await access_request_service.get_request(org_id=settings.PUBLIC_CTA_ORG_ID, request_id=request_id)
         if current.get("status") == AccessRequestStatus.APPROVED.value:
+            if current.get("provisioning_status") == "failed":
+                retried = await access_request_service.retry_provisioning(
+                    org_id=settings.PUBLIC_CTA_ORG_ID,
+                    request_id=request_id,
+                    reviewer_id=operator,
+                )
+                return _serialize_operator_request(retried)
             return {**_serialize_operator_request(current), "already_approved": True}
         updated = await access_request_service.approve_request(
             org_id=settings.PUBLIC_CTA_ORG_ID,
