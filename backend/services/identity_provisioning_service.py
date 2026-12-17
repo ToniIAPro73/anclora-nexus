@@ -164,11 +164,13 @@ class IdentityProvisioningService:
             "Content-Type": "application/json",
         }
         inviter_uuid = None
-        if reviewer_id:
-            try:
-                inviter_uuid = str(uuid.UUID(str(reviewer_id)))
-            except ValueError:
-                inviter_uuid = None
+        for candidate in (reviewer_id, getattr(settings, "IDENTITY_INVITER_USER_ID", None)):
+            if candidate:
+                try:
+                    inviter_uuid = str(uuid.UUID(str(candidate)))
+                    break
+                except ValueError:
+                    continue
         payload = {
             "email": email,
             "invitedByIdentityUserId": inviter_uuid,
